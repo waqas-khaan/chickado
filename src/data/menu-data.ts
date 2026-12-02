@@ -275,7 +275,7 @@ export const MENU_CATEGORIES: Category[] = [
         name: 'Crown Crust Pizza',
         slug: 'crown-crust-pizza',
         description: 'A flavourful special sauce with mughlai tikka topping, capsicum, onion and black olives.',
-        price: 650,
+        price: 1350,
         image: '/assets/menu/pizza/Crown%20crust.webp',
         categoryId: 'cat-pizzas',
         category: { id: 'cat-pizzas', name: 'Pizzas', slug: 'pizzas' },
@@ -283,8 +283,7 @@ export const MENU_CATEGORIES: Category[] = [
         isFeatured: true,
         sortOrder: 1,
         variants: [
-          { id: 'cc-s', name: 'Small (S)', price: 650, isDefault: true },
-          { id: 'cc-m', name: 'Medium (M)', price: 1350, isDefault: false },
+          { id: 'cc-m', name: 'Medium (M)', price: 1350, isDefault: true },
           { id: 'cc-l', name: 'Large (L)', price: 1800, isDefault: false },
           { id: 'cc-xl', name: 'Extra Large (XL)', price: 2600, isDefault: false },
         ],
