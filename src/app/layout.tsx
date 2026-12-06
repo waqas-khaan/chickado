@@ -6,7 +6,7 @@ import Footer from '@/components/footer';
 import CartDrawer from '@/components/cart-drawer';
 import MobileCartBar from '@/components/mobile-cart-bar';
 import FloatingWhatsAppButton from '@/components/whatsapp-floating';
-import MenuBookModal from '@/components/menu-book-modal';
+import PromoPosterModal from '@/components/promo-poster-modal';
 import { brandConfig } from '@/lib/brand';
 
 export const viewport: Viewport = {
@@ -100,7 +100,7 @@ export default function RootLayout({
         <CartDrawer />
         <MobileCartBar />
         <FloatingWhatsAppButton />
-        <MenuBookModal />
+        <PromoPosterModal />
       </body>
     </html>
   );

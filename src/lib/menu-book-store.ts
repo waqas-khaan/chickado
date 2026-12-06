@@ -27,14 +27,14 @@ interface MenuBookStore {
 }
 
 export const useMenuBookStore = create<MenuBookStore>((set, get) => ({
-  isOpen: true, // Auto-open menu book when website opens
-  isAutoOpen: true, // Flag indicating initial website auto-open
-  isOpeningAnimation: true,
+  isOpen: false, // Disabled auto-open menu book on website load
+  isAutoOpen: false,
+  isOpeningAnimation: false,
   activeSpread: 1, // Spread 1 is displayed first (Combos & Bar Menu)
   activePage: 1,
   viewMode: 'spread',
   zoom: 1,
-  hasAutoOpened: false,
+  hasAutoOpened: true,
 
   openBook: (spread = 1) => {
     // User opened manually -> stays open until closed by user with X button

@@ -28,6 +28,7 @@ export default function NotFound() {
             header,
             footer,
             #menu-book-modal,
+            #promo-poster-modal,
             [aria-label="Chickado Official Menu Book"] {
               display: none !important;
             }
