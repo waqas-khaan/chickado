@@ -11,6 +11,7 @@ export interface ItemType {
   description?: string | null;
   price: number | string;
   image?: string | null;
+  imageFit?: 'cover' | 'contain';
   category?: { id?: string; name: string; slug: string; isComingSoon?: boolean } | null;
   variants?: Array<{ id: string; name: string; price: number | string; isDefault?: boolean }>;
   addons?: Array<{ addon: { id: string; name: string; price: number | string } }>;
@@ -108,7 +109,11 @@ export default function MenuItemCard({ item, priority = false, onSelect, onQuick
       )}
 
       {/* 2. Centered Food Photography */}
-      <div className="relative w-full h-28 xs:h-32 sm:h-32 md:h-36 lg:h-32 xl:h-36 my-1 rounded-lg sm:rounded-xl overflow-hidden bg-neutral-100 flex items-center justify-center">
+      <div
+        className={`relative w-full h-28 xs:h-32 sm:h-32 md:h-36 lg:h-32 xl:h-36 my-1 rounded-lg sm:rounded-xl overflow-hidden flex items-center justify-center ${
+          item.imageFit === 'contain' ? 'bg-white' : 'bg-neutral-100'
+        }`}
+      >
         {imgSrc && !hasError ? (
           <Image
             src={imgSrc}
@@ -120,7 +125,9 @@ export default function MenuItemCard({ item, priority = false, onSelect, onQuick
             decoding="async"
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
             onError={handleImageError}
-            className={`object-cover transition-transform duration-500 ${
+            className={`${
+              item.imageFit === 'contain' ? 'object-contain p-1' : 'object-cover'
+            } transition-transform duration-500 ${
               isComingSoon ? 'opacity-90' : 'group-hover:scale-105'
             }`}
           />

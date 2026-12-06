@@ -21,6 +21,7 @@ export interface ItemModalProps {
     description?: string | null;
     price: number | string;
     image?: string | null;
+    imageFit?: 'cover' | 'contain';
     category?: { name: string } | null;
     variants?: Array<{ id: string; name: string; price: number | string; isDefault: boolean }>;
     addons?: Array<{ addon: { id: string; name: string; price: number | string } }>;
@@ -163,7 +164,11 @@ export default function ItemModal({ item, isOpen, onClose }: ItemModalProps) {
     >
       <div className="glass-modal max-w-lg w-full overflow-hidden shadow-2xl animate-scaleUp text-neutral-900">
         {/* Header Image */}
-        <div className="relative h-64 w-full bg-neutral-950 overflow-hidden">
+        <div
+          className={`relative h-64 w-full overflow-hidden ${
+            item.imageFit === 'contain' ? 'bg-white' : 'bg-neutral-950'
+          }`}
+        >
           {modalImgSrc && !modalImgError ? (
             <Image
               src={modalImgSrc}
@@ -172,7 +177,7 @@ export default function ItemModal({ item, isOpen, onClose }: ItemModalProps) {
               unoptimized
               sizes="512px"
               onError={handleModalImgError}
-              className="object-cover"
+              className={item.imageFit === 'contain' ? 'object-contain p-2' : 'object-cover'}
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-neutral-500 bg-neutral-900">

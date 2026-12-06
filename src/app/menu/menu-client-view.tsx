@@ -99,6 +99,62 @@ function getCategoryBannerContent(category: CategoryType): CategoryBannerMeta {
         badgeTop: 'CHICKADO',
         badgeBottom: 'SPECIAL',
       };
+    case 'soups':
+      return {
+        line1: 'STEAMING HOT & SAVORY',
+        line2: 'SIGNATURE CHICKADO SOUPS',
+        subYellow: 'FRESHLY SIMMERED CHICKEN & HOT & SOUR BOWLS',
+        badgeTop: 'CHICKADO',
+        badgeBottom: 'SPECIAL',
+      };
+    case 'chowmein':
+      return {
+        line1: 'SIZZLING WOK FLAVORS',
+        line2: 'FRESHLY TOSSED CHOWMEIN',
+        subYellow: 'SAVORY NOODLES STIR-FRIED WITH CRISP VEGGIES & SAUCES',
+        badgeTop: 'CHICKADO',
+        badgeBottom: 'SPECIAL',
+      };
+    case 'shakes':
+      return {
+        line1: 'THICK, CREAMY & INDULGENT',
+        line2: 'GOURMET MILKSHAKES',
+        subYellow: 'LOTUS BISCOFF, RICH CHOCOLATE & CLASSIC VANILLA',
+        badgeTop: 'CHICKADO',
+        badgeBottom: 'SPECIAL',
+      };
+    case 'margaritas':
+      return {
+        line1: 'CRUSHED ICE PERFECTION',
+        line2: 'CHILLED FRUIT MARGARITAS',
+        subYellow: 'PINEAPPLE, STRAWBERRY & ZESTY MINT SLUSHES',
+        badgeTop: 'CHICKADO',
+        badgeBottom: 'SPECIAL',
+      };
+    case 'mojitos':
+      return {
+        line1: 'SPARKLING MINT & LIME',
+        line2: 'REFRESHING MOJITOS',
+        subYellow: 'BLUEBERRY, PEACH & STRAWBERRY SPARKLING COOLERS',
+        badgeTop: 'CHICKADO',
+        badgeBottom: 'SPECIAL',
+      };
+    case 'cold-coffee':
+      return {
+        line1: 'CHILLED ESPRESSO CRAFT',
+        line2: 'ARTISANAL COLD COFFEE',
+        subYellow: 'WHIPPED ICED CAPPUCCINO OVER CRYSTAL ICE',
+        badgeTop: 'CHICKADO',
+        badgeBottom: 'SPECIAL',
+      };
+    case 'special-drinks':
+      return {
+        line1: 'CHICKADO SIGNATURE BAR',
+        line2: 'SPECIAL CRAFT DRINKS',
+        subYellow: 'VIBRANT BRAZILIAN BLUE LAGOON & TROPICAL COOLERS',
+        badgeTop: 'CHICKADO',
+        badgeBottom: 'SPECIAL',
+      };
     case 'bar-drinks':
     case 'drinks':
     case 'beverages':
