@@ -36,7 +36,7 @@ export default function NotFound() {
         }}
       />
 
-      <div className="min-h-screen flex flex-col justify-center items-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden bg-[#FAFAFA]">
+      <div data-not-found="true" className="min-h-screen flex flex-col justify-center items-center py-12 px-4 sm:px-6 lg:px-8 relative overflow-hidden bg-[#FAFAFA]">
         {/* Ambient background glows */}
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[38rem] h-[38rem] bg-red-500/10 rounded-full blur-[140px] pointer-events-none -z-10" />
         <div className="absolute top-1/2 right-10 w-[28rem] h-[28rem] bg-amber-400/10 rounded-full blur-[120px] pointer-events-none -z-10" />
