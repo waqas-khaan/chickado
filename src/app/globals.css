@@ -742,14 +742,18 @@ body:has([data-item-modal="true"]) header,
 body:has([data-item-modal="true"]) #top-announcement-bar,
 body.item-modal-open #floating-whatsapp-btn,
 body.ad-poster-open #floating-whatsapp-btn,
+body.whatsapp-modal-open #floating-whatsapp-btn,
 body:has(#item-modal-dialog) #floating-whatsapp-btn,
 body:has([data-item-modal="true"]) #floating-whatsapp-btn,
 body:has([data-ad-poster-modal="true"]) #floating-whatsapp-btn,
+body:has([data-whatsapp-confirmation-modal="true"]) #floating-whatsapp-btn,
 body.item-modal-open #mobile-cart-bar,
 body.ad-poster-open #mobile-cart-bar,
+body.whatsapp-modal-open #mobile-cart-bar,
 body:has(#item-modal-dialog) #mobile-cart-bar,
 body:has([data-item-modal="true"]) #mobile-cart-bar,
-body:has([data-ad-poster-modal="true"]) #mobile-cart-bar {
+body:has([data-ad-poster-modal="true"]) #mobile-cart-bar,
+body:has([data-whatsapp-confirmation-modal="true"]) #mobile-cart-bar {
   display: none !important;
   opacity: 0 !important;
   pointer-events: none !important;

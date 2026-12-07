@@ -239,6 +239,129 @@ export function openWhatsAppDirectly(phone: string, text?: string): void {
 }
 
 /**
+ * Generate a WhatsApp Web fallback URL for desktop/laptop browsers.
+ */
+export function buildWhatsAppWebUrl(phone: string, text?: string): string {
+  const cleanPhone = phone.replace(/[^\d]/g, '');
+  const encodedText = text ? encodeURIComponent(text) : '';
+  const textQuery = encodedText ? `&text=${encodedText}` : '';
+  return `https://web.whatsapp.com/send?phone=${cleanPhone}${textQuery}`;
+}
+
+export type WhatsAppLaunchOutcome = 'OPENED' | 'UNAVAILABLE' | 'INVALID_ENVIRONMENT';
+
+export interface WhatsAppLaunchResult {
+  outcome: WhatsAppLaunchOutcome;
+  reason: string;
+  url: string;
+}
+
+/**
+ * Triggers the native/universal WhatsApp link synchronously inside a user gesture
+ * and detects whether the browser actually handed focus/visibility off to WhatsApp.
+ *
+ * NOTE: A browser deep link cannot verify whether the user tapped "Send" inside
+ * WhatsApp. `OPENED` only means WhatsApp launch was detected; explicit customer
+ * confirmation is still required before marking an order confirmed.
+ */
+export function attemptWhatsAppOrderLaunch(
+  phone: string,
+  text: string,
+  timeoutMs = 1800
+): Promise<WhatsAppLaunchResult> {
+  const cleanPhone = phone.replace(/[^\d]/g, '');
+  const url = buildDirectWhatsAppUrl(cleanPhone, text);
+
+  if (typeof window === 'undefined' || typeof document === 'undefined' || !cleanPhone) {
+    return Promise.resolve({
+      outcome: 'INVALID_ENVIRONMENT',
+      reason: 'Browser environment or business WhatsApp number is unavailable.',
+      url,
+    });
+  }
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let sawHidden = false;
+    let sawBlur = false;
+    let returnedFocus = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let settleHiddenTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const cleanup = () => {
+      if (timer) clearTimeout(timer);
+      if (settleHiddenTimer) clearTimeout(settleHiddenTimer);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pagehide', onHide);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+
+    const finish = (outcome: WhatsAppLaunchOutcome, reason: string) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve({ outcome, reason, url });
+    };
+
+    const onHide = () => {
+      sawHidden = true;
+      // Give the OS/app switch a moment to complete before presenting pending UI.
+      if (!settleHiddenTimer) {
+        settleHiddenTimer = setTimeout(() => {
+          finish('OPENED', 'Page switched away or hid after triggering WhatsApp link.');
+        }, 180);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        onHide();
+      }
+    };
+
+    const onBlur = () => {
+      sawBlur = true;
+      returnedFocus = false;
+    };
+
+    const onFocus = () => {
+      if (sawBlur && !sawHidden) {
+        returnedFocus = true;
+      }
+    };
+
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('pagehide', onHide);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Must run synchronously inside user-initiated click stack before awaiting
+    openWhatsAppDirectly(cleanPhone, text);
+
+    timer = setTimeout(() => {
+      if (sawHidden) {
+        finish('OPENED', 'WhatsApp application handoff detected.');
+        return;
+      }
+
+      const stillHasFocus =
+        typeof document.hasFocus === 'function' ? document.hasFocus() : true;
+
+      if (sawBlur && !stillHasFocus && !returnedFocus) {
+        finish('OPENED', 'Browser lost window focus to WhatsApp.');
+        return;
+      }
+
+      finish(
+        'UNAVAILABLE',
+        'No WhatsApp application launch was detected on this device.'
+      );
+    }, timeoutMs);
+  });
+}
+
+/**
  * Generate the direct WhatsApp order URL.
  */
 export function getWhatsAppOrderUrl(order: WhatsAppOrderDetails): string {

@@ -7,6 +7,7 @@ import CartDrawer from '@/components/cart-drawer';
 import MobileCartBar from '@/components/mobile-cart-bar';
 import FloatingWhatsAppButton from '@/components/whatsapp-floating';
 import PromoPosterModal from '@/components/promo-poster-modal';
+import WhatsAppConfirmationModal from '@/components/whatsapp-confirmation-modal';
 import { brandConfig } from '@/lib/brand';
 
 export const viewport: Viewport = {
@@ -101,6 +102,7 @@ export default function RootLayout({
         <MobileCartBar />
         <FloatingWhatsAppButton />
         <PromoPosterModal />
+        <WhatsAppConfirmationModal />
       </body>
     </html>
   );

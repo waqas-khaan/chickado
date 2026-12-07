@@ -5,29 +5,20 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
-  ShoppingBag,
   Trash2,
   Plus,
   Minus,
   ArrowRight,
-  MessageSquare,
   ArrowLeft,
-  Tag,
-  Check,
+  AlertCircle,
 } from 'lucide-react';
 import { useCartStore, OrderType } from '@/lib/cart-store';
 import BucketCartIcon from '@/components/bucket-cart-icon';
 import { WhatsAppIcon } from '@/components/social-icons';
 import { formatCurrency } from '@/lib/format';
-import { brandConfig } from '@/lib/brand';
-import {
-  getWhatsAppOrderUrl,
-  WhatsAppOrderDetails,
-  openWhatsAppDirectly,
-  buildWhatsAppOrderMessage,
-} from '@/lib/whatsapp';
 import { getSavedCustomerInfo } from '@/lib/customer-storage';
-import { validateAndRecalculateCart } from '@/lib/cart-validation';
+import { submitWhatsAppOrder } from '@/lib/submit-whatsapp-order';
+import { useOrderConfirmationStore } from '@/lib/order-confirmation-store';
 
 export default function CartPage() {
   const router = useRouter();
@@ -36,28 +27,24 @@ export default function CartPage() {
     orderType,
     setOrderType,
     tableNumber,
-    setTableNumber,
     removeItem,
     updateQuantity,
-    updateNotes,
     promo,
     clearCart,
     getSubtotal,
-    getDeliveryFee,
     getDiscount,
-    getTax,
     getTotal,
-    getItemCount,
   } = useCartStore();
+  const { workflowStatus, statusNotice, activeOrder, reopenPendingModal, clearStatusNotice } =
+    useOrderConfirmationStore();
 
   const subtotal = getSubtotal();
-  const deliveryFee = getDeliveryFee();
   const discount = getDiscount();
-  const tax = getTax();
   const total = getTotal();
-  const itemCount = getItemCount();
 
   const [savedCustomer, setSavedCustomer] = React.useState<{ name: string; phone: string; address?: string } | null>(null);
+  const [submitting, setSubmitting] = React.useState(false);
+  const [cartError, setCartError] = React.useState('');
 
   React.useEffect(() => {
     const saved = getSavedCustomerInfo();
@@ -90,32 +77,6 @@ export default function CartPage() {
       </div>
     );
   }
-
-  // Quick WhatsApp link from cart
-  const waDetails: WhatsAppOrderDetails = {
-    orderNumber: `CART-${Date.now().toString().slice(-4)}`,
-    customerName: savedCustomer?.name || 'Valued Customer',
-    customerPhone: savedCustomer?.phone || '',
-    customerAddress: savedCustomer?.address || null,
-    orderType,
-    tableNumber: orderType === 'DINE_IN' ? tableNumber : null,
-    items: items.map((i) => ({
-      name: i.name,
-      variantName: i.variantName,
-      addons: i.addons,
-      quantity: i.quantity,
-      unitPrice: i.unitPrice,
-      totalPrice: i.totalPrice,
-      notes: i.notes,
-      image: i.image,
-    })),
-    subtotal,
-    deliveryFee,
-    discount,
-    tax,
-    total,
-  };
-  const whatsappUrl = getWhatsAppOrderUrl(waDetails);
 
   return (
     <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8">
@@ -254,6 +215,24 @@ export default function CartPage() {
               </div>
             </div>
 
+            {(cartError || statusNotice) && (
+              <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold space-y-2">
+                <div className="flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <span>{cartError || statusNotice}</span>
+                </div>
+                {activeOrder && (
+                  <button
+                    type="button"
+                    onClick={reopenPendingModal}
+                    className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black uppercase tracking-wider cursor-pointer"
+                  >
+                    Resume WhatsApp Confirmation
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="space-y-3 pt-2">
               <Link
                 href="/checkout"
@@ -265,62 +244,47 @@ export default function CartPage() {
 
               <button
                 type="button"
-                onClick={() => {
+                disabled={submitting || workflowStatus === 'forwarding'}
+                onClick={async () => {
+                  setCartError('');
+                  clearStatusNotice();
+
                   if (!savedCustomer?.name || !savedCustomer?.phone) {
                     router.push('/checkout');
                     return;
                   }
 
-                  const validation = validateAndRecalculateCart({
-                    rawItems: items,
-                    orderType,
-                    customerName: savedCustomer.name,
-                    customerPhone: savedCustomer.phone,
-                    customerAddress: savedCustomer.address,
-                    tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-                    promoCode: promo?.code,
-                  });
+                  setSubmitting(true);
+                  try {
+                    const result = await submitWhatsAppOrder({
+                      items,
+                      orderType,
+                      customerName: savedCustomer.name,
+                      customerPhone: savedCustomer.phone,
+                      customerAddress: savedCustomer.address,
+                      tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
+                      promoCode: promo?.code,
+                    });
 
-                  if (!validation.valid || validation.errors.length > 0) {
-                    router.push('/checkout');
-                    return;
+                    if (!result.started) {
+                      if (result.error?.includes('address') || result.error?.includes('Table')) {
+                        router.push('/checkout');
+                      } else if (result.error) {
+                        setCartError(result.error);
+                      }
+                    }
+                  } finally {
+                    setSubmitting(false);
                   }
-
-                  const validatedWaDetails: WhatsAppOrderDetails = {
-                    orderNumber: validation.orderNumber,
-                    customerName: validation.sanitizedCustomerName,
-                    customerPhone: validation.sanitizedCustomerPhone,
-                    customerAddress: validation.sanitizedCustomerAddress,
-                    orderType,
-                    tableNumber: validation.sanitizedTableNumber,
-                    items: validation.items.map((i) => ({
-                      name: i.name,
-                      variantName: i.variantName,
-                      addons: i.addons,
-                      quantity: i.quantity,
-                      unitPrice: i.unitPrice,
-                      totalPrice: i.totalPrice,
-                      notes: i.notes,
-                      image: i.image,
-                    })),
-                    subtotal: validation.subtotal,
-                    deliveryFee: validation.deliveryFee,
-                    discount: validation.discount,
-                    tax: validation.tax,
-                    total: validation.total,
-                  };
-
-                  clearCart();
-                  openWhatsAppDirectly(
-                    brandConfig.whatsappCleanNumber,
-                    buildWhatsAppOrderMessage(validatedWaDetails)
-                  );
-                  router.push('/order-success/confirmed');
                 }}
-                className="w-full btn-whatsapp py-3.5 text-xs flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full btn-whatsapp py-3.5 text-xs flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 <WhatsAppIcon className="w-4 h-4" />
-                <span>Order Cart on WhatsApp</span>
+                <span>
+                  {submitting || workflowStatus === 'forwarding'
+                    ? 'Opening WhatsApp...'
+                    : 'Order Cart on WhatsApp'}
+                </span>
               </button>
             </div>
           </div>

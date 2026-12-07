@@ -1,14 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
   ShoppingBag,
   ArrowRight,
-  MessageSquare,
-  Sparkles,
   MapPin,
   Phone,
   User,
@@ -22,19 +18,12 @@ import {
 import { useCartStore, OrderType } from '@/lib/cart-store';
 import { formatCurrency } from '@/lib/format';
 import { WhatsAppIcon } from '@/components/social-icons';
-import { brandConfig } from '@/lib/brand';
-import {
-  getWhatsAppOrderUrl,
-  WhatsAppOrderDetails,
-  openWhatsAppDirectly,
-  buildWhatsAppOrderMessage,
-} from '@/lib/whatsapp';
 import { validatePromoCode } from '@/data/menu-data';
-import { getSavedCustomerInfo, saveCustomerInfo } from '@/lib/customer-storage';
-import { validateAndRecalculateCart } from '@/lib/cart-validation';
+import { getSavedCustomerInfo } from '@/lib/customer-storage';
+import { submitWhatsAppOrder } from '@/lib/submit-whatsapp-order';
+import { useOrderConfirmationStore } from '@/lib/order-confirmation-store';
 
 export default function CheckoutPage() {
-  const router = useRouter();
   const {
     items,
     orderType,
@@ -44,7 +33,6 @@ export default function CheckoutPage() {
     promo,
     applyPromo,
     removePromo,
-    clearCart,
     getSubtotal,
     getDeliveryFee,
     getDiscount,
@@ -52,6 +40,8 @@ export default function CheckoutPage() {
     getTotal,
     getItemCount,
   } = useCartStore();
+  const { workflowStatus, activeOrder, statusNotice, reopenPendingModal, clearStatusNotice } =
+    useOrderConfirmationStore();
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
@@ -60,9 +50,8 @@ export default function CheckoutPage() {
   const [notes, setNotes] = useState('');
   const [paymentMethod, setPaymentMethod] = useState<'CASH' | 'ONLINE'>('CASH');
 
-  // Anti-bot honeypot and rate limiting
+  // Anti-bot honeypot
   const [honeypot, setHoneypot] = useState('');
-  const [lastSubmitTime, setLastSubmitTime] = useState<number>(0);
 
   const [promoInput, setPromoInput] = useState('');
   const [promoLoading, setPromoLoading] = useState(false);
@@ -115,86 +104,37 @@ export default function CheckoutPage() {
     }
   };
 
-  const handleProcessOrder = async (target: 'WEB' | 'WHATSAPP') => {
+  const handleProcessOrder = async () => {
     setError('');
+    clearStatusNotice();
 
     // Honeypot check for bots
     if (honeypot) {
       return;
     }
 
-    // Rate limit: prevent re-submitting within 8 seconds
-    const now = Date.now();
-    if (now - lastSubmitTime < 8000) {
-      setError('Please wait a moment before sending another order request.');
-      return;
-    }
-
-    // Run authoritative server/catalog validation & price recalculation
-    const validation = validateAndRecalculateCart({
-      rawItems: items,
-      orderType,
-      customerName,
-      customerPhone,
-      customerAddress,
-      tableNumber,
-      notes,
-      promoCode: promo?.code,
-    });
-
-    if (!validation.valid || validation.errors.length > 0) {
-      setError(validation.errors[0] || 'Please verify your order details.');
+    if (submitting || workflowStatus === 'forwarding') {
       return;
     }
 
     setSubmitting(true);
-    setLastSubmitTime(now);
 
     try {
-      const waDetails: WhatsAppOrderDetails = {
-        orderNumber: validation.orderNumber,
-        customerName: validation.sanitizedCustomerName,
-        customerPhone: validation.sanitizedCustomerPhone,
-        customerAddress: validation.sanitizedCustomerAddress,
+      const result = await submitWhatsAppOrder({
+        items,
         orderType,
-        tableNumber: validation.sanitizedTableNumber,
-        notes: validation.sanitizedNotes,
-        items: validation.items.map((i) => ({
-          name: i.name,
-          variantName: i.variantName,
-          addons: i.addons,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-          totalPrice: i.totalPrice,
-          notes: i.notes,
-          image: i.image,
-        })),
-        subtotal: validation.subtotal,
-        deliveryFee: validation.deliveryFee,
-        discount: validation.discount,
-        tax: validation.tax,
-        total: validation.total,
-      };
-
-      const waMessage = buildWhatsAppOrderMessage(waDetails);
-
-      // Save sanitized customer info locally for subsequent orders
-      saveCustomerInfo({
-        name: validation.sanitizedCustomerName,
-        phone: validation.sanitizedCustomerPhone,
-        address: validation.sanitizedCustomerAddress || '',
-        email: customerEmail.trim(),
+        customerName,
+        customerPhone,
+        customerAddress,
+        customerEmail,
+        tableNumber,
+        notes,
+        promoCode: promo?.code,
       });
 
-      try {
-        const recentOrders = JSON.parse(localStorage.getItem('chickado_recent_orders') || '[]');
-        recentOrders.unshift({ ...waDetails, createdAt: new Date().toISOString() });
-        localStorage.setItem('chickado_recent_orders', JSON.stringify(recentOrders.slice(0, 10)));
-      } catch {}
-
-      clearCart();
-      openWhatsAppDirectly(brandConfig.whatsappCleanNumber, waMessage);
-      router.push('/order-success/confirmed');
+      if (!result.started && result.error) {
+        setError(result.error);
+      }
     } catch {
       setError('An unexpected error occurred while processing your order. Please try again.');
     } finally {
@@ -248,6 +188,24 @@ export default function CheckoutPage() {
           <div className="p-4 bg-red-50 border border-red-200 rounded-2xl flex items-center gap-3 text-red-700 text-xs font-bold shadow-xs">
             <AlertCircle className="w-5 h-5 shrink-0" />
             <span>{error}</span>
+          </div>
+        )}
+
+        {statusNotice && (
+          <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-900 text-xs font-bold shadow-xs">
+            <div className="flex items-center gap-3">
+              <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+              <span>{statusNotice}</span>
+            </div>
+            {activeOrder && (
+              <button
+                type="button"
+                onClick={reopenPendingModal}
+                className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black uppercase tracking-wider transition cursor-pointer"
+              >
+                Open WhatsApp Confirmation
+              </button>
+            )}
           </div>
         )}
 
@@ -537,13 +495,15 @@ export default function CheckoutPage() {
               <div className="space-y-3 pt-3">
                 <button
                   type="button"
-                  disabled={submitting}
-                  onClick={() => handleProcessOrder('WHATSAPP')}
-                  className="w-full btn-whatsapp py-3.5 text-xs flex items-center justify-center gap-2 disabled:opacity-50"
+                  disabled={submitting || workflowStatus === 'forwarding'}
+                  onClick={handleProcessOrder}
+                  className="w-full btn-whatsapp py-3.5 text-xs flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   <WhatsAppIcon className="w-4 h-4" />
                   <span>
-                    {submitting ? 'Placing Order...' : 'Order on WhatsApp (Instant Kitchen Sync)'}
+                    {submitting || workflowStatus === 'forwarding'
+                      ? 'Opening WhatsApp...'
+                      : 'Order on WhatsApp (Instant Kitchen Sync)'}
                   </span>
                 </button>
               </div>

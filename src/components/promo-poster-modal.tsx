@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { X, ArrowRight, Flame } from 'lucide-react';
+import { useOrderConfirmationStore } from '@/lib/order-confirmation-store';
 
 const RESTRICTED_PREFIXES = ['/cart', '/checkout', '/order-success', '/admin', '/pos'];
 const POSTER_IMAGE_PATH = '/assets/banners/chickado-sp-soup-poster.webp';
@@ -32,8 +33,12 @@ export default function PromoPosterModal() {
         : pathname;
     const isNotFoundPage =
       typeof document !== 'undefined' && Boolean(document.querySelector('[data-not-found="true"]'));
+    const hasPendingOrderModal = Boolean(
+      useOrderConfirmationStore.getState().activeOrder ||
+        useOrderConfirmationStore.getState().isModalOpen
+    );
 
-    if (!isRestrictedPath(currentPath) && !isNotFoundPage) {
+    if (!isRestrictedPath(currentPath) && !isNotFoundPage && !hasPendingOrderModal) {
       setIsOpen(true);
     }
 

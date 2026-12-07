@@ -2,36 +2,26 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
 import {
   X,
   Plus,
   Minus,
   Trash2,
-  ShoppingBag,
-  MessageSquare,
-  Sparkles,
   Tag,
   Check,
   CheckCircle,
+  AlertCircle,
 } from 'lucide-react';
 import { useCartStore, OrderType } from '@/lib/cart-store';
 import BucketCartIcon from '@/components/bucket-cart-icon';
 import { WhatsAppIcon } from '@/components/social-icons';
 import { formatCurrency } from '@/lib/format';
-import { brandConfig } from '@/lib/brand';
-import {
-  getWhatsAppOrderUrl,
-  WhatsAppOrderDetails,
-  openWhatsAppDirectly,
-  buildWhatsAppOrderMessage,
-} from '@/lib/whatsapp';
 import { validatePromoCode } from '@/data/menu-data';
-import { getSavedCustomerInfo, saveCustomerInfo } from '@/lib/customer-storage';
-import { validateAndRecalculateCart } from '@/lib/cart-validation';
+import { getSavedCustomerInfo } from '@/lib/customer-storage';
+import { submitWhatsAppOrder } from '@/lib/submit-whatsapp-order';
+import { useOrderConfirmationStore } from '@/lib/order-confirmation-store';
 
 export default function CartDrawer() {
-  const router = useRouter();
   const {
     items,
     isCartDrawerOpen,
@@ -42,18 +32,16 @@ export default function CartDrawer() {
     orderType,
     setOrderType,
     tableNumber,
-    setTableNumber,
     promo,
     applyPromo,
     removePromo,
-    clearCart,
     getSubtotal,
-    getDeliveryFee,
     getDiscount,
-    getTax,
     getTotal,
     getItemCount,
   } = useCartStore();
+  const { workflowStatus, statusNotice, activeOrder, reopenPendingModal, clearStatusNotice } =
+    useOrderConfirmationStore();
 
   const [promoInput, setPromoInput] = useState('');
   const [promoError, setPromoError] = useState('');
@@ -85,29 +73,12 @@ export default function CartDrawer() {
     setSubmitting(false);
     setShowCheckoutModal(false);
     setFormError('');
-    setOrderNotes('');
   };
-
-  React.useEffect(() => {
-    const handleRestoreState = () => {
-      if (submitting) {
-        resetCheckoutModal();
-      }
-    };
-    window.addEventListener('pageshow', handleRestoreState);
-    window.addEventListener('focus', handleRestoreState);
-    return () => {
-      window.removeEventListener('pageshow', handleRestoreState);
-      window.removeEventListener('focus', handleRestoreState);
-    };
-  }, [submitting]);
 
   if (!isCartDrawerOpen) return null;
 
   const subtotal = getSubtotal();
-  const deliveryFee = getDeliveryFee();
   const discount = getDiscount();
-  const tax = getTax();
   const total = getTotal();
   const itemCount = getItemCount();
 
@@ -155,77 +126,33 @@ export default function CartDrawer() {
   const handleCompleteOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError('');
+    clearStatusNotice();
 
-    // Authoritative catalog validation & price recalculation
-    const validation = validateAndRecalculateCart({
-      rawItems: items,
-      orderType,
-      customerName,
-      customerPhone,
-      customerAddress,
-      tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
-      notes: orderNotes,
-      promoCode: promo?.code,
-    });
-
-    if (!validation.valid || validation.errors.length > 0) {
-      setFormError(validation.errors[0] || 'Please check your order details.');
+    if (submitting || workflowStatus === 'forwarding') {
       return;
     }
 
     setSubmitting(true);
 
     try {
-      const waDetails: WhatsAppOrderDetails = {
-        orderNumber: validation.orderNumber,
-        customerName: validation.sanitizedCustomerName,
-        customerPhone: validation.sanitizedCustomerPhone,
-        customerAddress: validation.sanitizedCustomerAddress,
+      const result = await submitWhatsAppOrder({
+        items,
         orderType,
-        tableNumber: validation.sanitizedTableNumber,
-        notes: validation.sanitizedNotes,
-        items: validation.items.map((i) => ({
-          name: i.name,
-          variantName: i.variantName,
-          addons: i.addons,
-          quantity: i.quantity,
-          unitPrice: i.unitPrice,
-          totalPrice: i.totalPrice,
-          notes: i.notes,
-          image: i.image,
-        })),
-        subtotal: validation.subtotal,
-        deliveryFee: validation.deliveryFee,
-        discount: validation.discount,
-        tax: validation.tax,
-        total: validation.total,
-      };
-
-      const waMessage = buildWhatsAppOrderMessage(waDetails);
-
-      // Save customer info locally for subsequent orders
-      saveCustomerInfo({
-        name: validation.sanitizedCustomerName,
-        phone: validation.sanitizedCustomerPhone,
-        address: validation.sanitizedCustomerAddress || '',
+        customerName,
+        customerPhone,
+        customerAddress,
+        tableNumber: orderType === 'DINE_IN' ? tableNumber : undefined,
+        notes: orderNotes,
+        promoCode: promo?.code,
       });
+
+      if (!result.started) {
+        setFormError(result.error || 'Please check your order details.');
+        return;
+      }
+
       setHasSavedDetails(true);
-
-      // Save recent order locally
-      try {
-        const recentOrders = JSON.parse(localStorage.getItem('chickado_recent_orders') || '[]');
-        recentOrders.unshift({ ...waDetails, createdAt: new Date().toISOString() });
-        localStorage.setItem('chickado_recent_orders', JSON.stringify(recentOrders.slice(0, 10)));
-      } catch {}
-
-      // Reset checkout modal and clear cart immediately
       resetCheckoutModal();
-      clearCart();
-      closeCartDrawer();
-
-      // Open WhatsApp directly without intermediary landing page
-      openWhatsAppDirectly(brandConfig.whatsappCleanNumber, waMessage);
-      router.push('/order-success/confirmed');
     } catch {
       setFormError('An error occurred while placing your order. Please try again.');
     } finally {
@@ -476,11 +403,30 @@ export default function CartDrawer() {
                   </div>
 
                   {/* WhatsApp Order Button */}
+                  {statusNotice && (
+                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold space-y-1.5">
+                      <div className="flex items-start gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                        <span>{statusNotice}</span>
+                      </div>
+                      {activeOrder && (
+                        <button
+                          type="button"
+                          onClick={reopenPendingModal}
+                          className="text-[10px] font-black uppercase text-amber-800 underline cursor-pointer"
+                        >
+                          Resume WhatsApp Confirmation
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   <div className="pt-2">
                     <button
                       id="checkout-whatsapp-button"
+                      disabled={workflowStatus === 'forwarding'}
                       onClick={() => initiateCheckout('WHATSAPP')}
-                      className="w-full flex items-center justify-center gap-2 py-3.5 btn-whatsapp text-white text-xs font-heading font-black shadow-lg rounded-xl hover:shadow-emerald-600/20 active:scale-98 transition"
+                      className="w-full flex items-center justify-center gap-2 py-3.5 btn-whatsapp text-white text-xs font-heading font-black shadow-lg rounded-xl hover:shadow-emerald-600/20 active:scale-98 transition disabled:opacity-50"
                     >
                       <WhatsAppIcon className="w-4 h-4" />
                       <span>Order on WhatsApp ({formatCurrency(total)})</span>
